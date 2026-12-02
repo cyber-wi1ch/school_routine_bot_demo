@@ -28,6 +28,7 @@ def connect(
     credentials_file: Path | str, spreadsheet_url: str, page_title: str
 ) -> tuple[Client, Worksheet]:
     access: Client = gspread.service_account(credentials_file)
+    access.set_timeout((15, 35))
     worksheet: Worksheet = access.open_by_url(spreadsheet_url).worksheet(page_title)
     return access, worksheet
 
