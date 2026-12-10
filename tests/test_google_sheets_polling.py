@@ -48,3 +48,21 @@ def test_get_start_date_without_valid_data():
     assert "There are no suitable dates in the sheets data." in str(
         no_suitable_dates_error
     )
+
+
+@pytest.mark.parametrize("last_name", ["", "Иванов"])
+def test_last_row_with_empty_duration(mocker, last_name):
+    polling = GoogleSheetsPolling.__new__(GoogleSheetsPolling)
+    polling.worksheet = mocker.Mock()
+    polling.worksheet.col_values.return_value = ["Минуты"]
+    polling.worksheet.get_all_values.return_value = [
+        ["Дата", "", "", "", "", "Минуты", "ФИО"],
+        ["21.11.2026", "", "Коридор", "08:00 - 08:30", "", "", "Петров"],
+        ["", "", "", "08:30 - 09:00", "", "", last_name],
+    ]
+
+    assert polling._get_start_and_stop_date_indexes(
+        ["Дата", "21.11.2026"], "21.11.2026"
+    ) == (1, 3)
+
+    polling.worksheet.get_all_values.assert_called_once_with("A:G")
