@@ -48,6 +48,7 @@ from school_routine_bot.roles import (
     add_late_catcher_by_full_name,
     get_late_catchers_list,
     get_user_id_by_messenger_id,
+    get_user_messenger_ids_by_full_name,
     get_user_roles,
     is_admin,
     remove_late_catcher_by_full_name,
@@ -255,6 +256,12 @@ def setup_handlers(bot):
         )
 
         if result_message == LATE_CATCHER_REMOVED_RESULT:
+            ids = get_user_messenger_ids_by_full_name(message.text or "")
+            if ids is not None and ids.vk_id is not None:
+                student_options_by_peer.pop(ids.vk_id, None)
+                late_record_draft_by_peer.pop(ids.vk_id, None)
+
+                await delete_state_if_exists(bot, ids.vk_id)
             await delete_state_if_exists(bot, message.peer_id)
             keyboard = build_vk_admin_keyboard()
         else:
@@ -695,6 +702,16 @@ def setup_handlers(bot):
 
         student_options_by_peer.pop(message.peer_id, None)
         late_record_draft_by_peer.pop(message.peer_id, None)
+
+        if UserRoles.LATE_CATCHER not in get_user_roles(
+            message.from_id, matcher.id_tag
+        ):
+            await delete_state_if_exists(bot, message.peer_id)
+            await message.answer(
+                "Опоздание записано. Режим учёта опозданий закрыт.",
+                keyboard=build_vk_main_keyboard(message.from_id),
+            )
+            return
 
         await bot.state_dispenser.set(
             message.peer_id,

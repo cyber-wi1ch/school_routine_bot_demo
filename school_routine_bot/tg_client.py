@@ -49,6 +49,7 @@ from school_routine_bot.roles import (
     add_late_catcher_by_full_name,
     get_late_catchers_list,
     get_user_id_by_messenger_id,
+    get_user_messenger_ids_by_full_name,
     get_user_roles,
     is_admin,
     remove_late_catcher_by_full_name,
@@ -259,6 +260,12 @@ async def handle_remove_late_catcher_full_name_from_admin(message):
     )
 
     if result_message == LATE_CATCHER_REMOVED_RESULT:
+        ids = get_user_messenger_ids_by_full_name(message.text)
+        if ids is not None and ids.chat_id is not None:
+            users_states[ids.chat_id] = STATE_WRITTEN
+            student_options_by_chat.pop(ids.chat_id, None)
+            late_record_draft_by_chat.pop(ids.chat_id, None)
+
         users_states[message.chat.id] = STATE_WRITTEN
         reply_markup = build_tg_admin_keyboard()
     else:
@@ -516,6 +523,14 @@ async def handle_morning_duty_student_choice_cancel(call):
 
     student_options_by_chat.pop(chat_id, None)
     late_record_draft_by_chat.pop(chat_id, None)
+    if UserRoles.LATE_CATCHER not in get_user_roles(chat_id, matcher.id_tag):
+        users_states[chat_id] = STATE_WRITTEN
+        await bot.send_message(
+            chat_id,
+            "Режим учёта опозданий вам больше недоступен.",
+            reply_markup=build_tg_main_keyboard(chat_id),
+        )
+        return
 
     users_states[chat_id] = STATE_MORNING_DUTY_WAIT_SURNAME
 
@@ -600,6 +615,14 @@ async def save_late_arrival_reason(message, draft, morning_duty_session):
 
     student_options_by_chat.pop(message.chat.id, None)
     late_record_draft_by_chat.pop(message.chat.id, None)
+    if UserRoles.LATE_CATCHER not in get_user_roles(message.chat.id, matcher.id_tag):
+        users_states[message.chat.id] = STATE_WRITTEN
+        await bot.send_message(
+            message.chat.id,
+            "Опоздание записано. Режим учёта опозданий закрыт.",
+            reply_markup=build_tg_main_keyboard(message.chat.id),
+        )
+        return
 
     users_states[message.chat.id] = STATE_MORNING_DUTY_WAIT_SURNAME
 
